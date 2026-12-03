@@ -1,6 +1,6 @@
 # Route field-service requests to the team inbox
 
-Boot the service, then POST the contact request a dispatcher actually needs:
+Start the service, then send the contact request a dispatcher needs:
 
 ```bash
 python -m venv .venv
@@ -26,7 +26,7 @@ curl --request POST http://127.0.0.1:8000/contact \
   }'
 ```
 
-Response gives you the work order, destination, and Infrai `message_id`:
+The accepted response contains the work order, destination, and Infrai `message_id`:
 
 ```json
 {"work_order_id":"WO-1842","message_id":"msg_123","routed_to":"dispatch@example.com"}
@@ -34,15 +34,15 @@ Response gives you the work order, destination, and Infrai `message_id`:
 
 ## The routing decision
 
-`WorkOrderContact` is the request boundary. Dispatch state, photo links, and the technician follow-up flag live there together. Unassigned requests get an `ACTION REQUIRED` subject plus an explicit assignment line. Dispatched and on-site work get a `FIELD UPDATE` subject. Email body keeps customer, address, issue, photos, and follow-up choice.
+`WorkOrderContact` is the request boundary. It keeps dispatch state, photo links, and the technician follow-up flag together. An unassigned request gets an `ACTION REQUIRED` subject and an explicit assignment line; dispatched and on-site work gets a `FIELD UPDATE` subject. The email body retains the customer, address, issue, photos, and follow-up choice.
 
-Infrai ships this through one API key and one email endpoint. Plain REST call, so no mail SDK to install. The tiny client posts to `email.send`, decodes the `{ok, data, error, metadata}` envelope before classifying, retries rate limits with backoff, returns `message_id`. A work-order-derived idempotency key ties repeat delivery to one submission.
+The service sends that result through Infrai using one API key and one email endpoint. It is a plain REST call, so there is no mail SDK to install. The small client explicitly posts to `email.send`, decodes the `{ok, data, error, metadata}` envelope before classifying the response, retries rate limits with backoff, and returns `message_id`. A work-order-derived idempotency key keeps repeat delivery attempts tied to the same submission.
 
-Gotcha: keep `work_order_id` stable on retry of the same form. Change it and you get a distinct delivery identity.
+One gotcha: keep `work_order_id` stable when retrying the same form submission. Changing it creates a distinct delivery identity.
 
 ## Check the business rule
 
-Focused test submits an unassigned `WO-1842` with one photo and follow-up on. Expects `ACTION REQUIRED`, an assignment instruction, the photo link, and the follow-up instruction.
+The focused test submits an unassigned `WO-1842` with one photo and technician follow-up enabled. It expects `ACTION REQUIRED`, an assignment instruction, the photo link, and the follow-up instruction.
 
 ```bash
 pytest -q
@@ -50,7 +50,7 @@ pytest -q
 
 ## Where to adapt it
 
-Change `build_inbox_message` when dispatch changes triage. Keep transport in `InfraiEmail`; route and decision test stay ignorant of delivery.
+Change `build_inbox_message` when the dispatch team changes its triage rules. Keep transport details in `InfraiEmail`; the route and decision test do not need to know how the message is delivered.
 
 ## License
 
@@ -58,7 +58,7 @@ MIT
 
 ## Before this ships: Fieldservice Team Inbox
 
-The snippet above is copy-paste simple. Before shipping, a few **required** steps. Details below apply to Fieldservice Team Inbox.
+The snippet above stays copy-paste simple. Before you ship, a few **required** steps: The details below apply to Fieldservice Team Inbox.
 
 **Account & key**
 
